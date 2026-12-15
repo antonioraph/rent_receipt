@@ -223,18 +223,75 @@
                     </div>
                 </div>
 
-                <!-- Rental Property Address (Full Width) -->
-                <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 bg-white flex items-start gap-3">
-                    <div class="mt-0.5 text-slate-400">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                        </svg>
-                    </div>
-                    <div class="w-full">
-                        <label for="property-address" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
-                            Rental Property Address
+                <!-- Rental Property Address (Dropdown + Add/Remove Controls) -->
+                <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 bg-white">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label for="property-select" class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                            </svg>
+                            <span>Rental Property Address</span>
                         </label>
-                        <input type="text" id="property-address" value="102 Church St, Bethesda, OH" class="w-full text-base sm:text-lg font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-blue-500 focus:outline-none py-0.5 transition">
+                        <div class="no-print flex items-center gap-1.5">
+                            <button type="button" onclick="toggleAddPropertyPanel(true)" class="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-md transition">
+                                <span>+ Add Property</span>
+                            </button>
+                            <button type="button" id="remove-property-btn" onclick="promptRemoveProperty()" title="Remove selected property" aria-label="Remove selected property" class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Property Dropdown Selector -->
+                    <div class="relative">
+                        <select id="property-select" onchange="onPropertySelectChange()" class="w-full text-base sm:text-lg font-bold text-slate-900 bg-slate-50/70 hover:bg-slate-100/70 border border-slate-200 rounded-lg px-2.5 py-1.5 pr-8 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition cursor-pointer">
+                            <!-- Populated dynamically from safe storage -->
+                        </select>
+                    </div>
+
+                    <!-- Inline Delete Property Confirmation Bar -->
+                    <div id="delete-property-confirm" class="no-print hidden mt-2.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-rose-800">Remove <strong id="delete-property-name">property</strong>?</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="confirmRemoveProperty()" class="px-2.5 py-1 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-md transition">
+                                Remove
+                            </button>
+                            <button type="button" onclick="cancelRemoveProperty()" class="px-2 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md transition">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Inline "+ Add Property" Panel (Hidden on Print & when closed) -->
+                <div id="add-property-panel" class="no-print hidden sm:col-span-2 p-4 rounded-xl border-2 border-emerald-200 bg-emerald-50/60 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-emerald-900">Add New Property to Saved List</h3>
+                        <button type="button" onclick="toggleAddPropertyPanel(false)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">Close</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="sm:col-span-2">
+                            <label for="new-property-address" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Property / Unit Address <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="new-property-address" placeholder="e.g., 204 Main St, Apt B, Bethesda, OH" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label for="new-property-rent" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Default Rent ($)
+                            </label>
+                            <input type="number" id="new-property-rent" value="800.00" step="0.01" min="0" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button type="button" onclick="toggleAddPropertyPanel(false)" class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+                            Cancel
+                        </button>
+                        <button type="button" onclick="saveNewProperty()" class="px-4 py-2 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition">
+                            Save Property
+                        </button>
                     </div>
                 </div>
             </div>
@@ -377,13 +434,24 @@
     </div>
 
     <p class="no-print text-xs text-slate-400 mt-4 text-center max-w-md">
-        Tip: On mobile, tap <strong>Share Receipt (Text / Email)</strong> to open your phone's share sheet and text the signed receipt straight to Tylee Davis.
+        Tip: On mobile, tap <strong>Share Receipt (Text / Email)</strong> to open your phone's share sheet and text the signed receipt straight to your tenant.
     </p>
 
     <script>
-        // Storage keys and default seed tenant
+        // Storage keys and default seed data
         const TENANTS_STORAGE_KEY = 'pabon_rent_receipt_tenants_v1';
         const SELECTED_TENANT_STORAGE_KEY = 'pabon_rent_receipt_selected_tenant_v1';
+        const PROPERTIES_STORAGE_KEY = 'pabon_rent_receipt_properties_v1';
+        const SELECTED_PROPERTY_STORAGE_KEY = 'pabon_rent_receipt_selected_property_v1';
+
+        const DEFAULT_PROPERTIES = [
+            {
+                id: 'prop-102-church',
+                address: '102 Church St, Bethesda, OH',
+                rent: 800.00
+            }
+        ];
+
         const DEFAULT_TENANTS = [
             {
                 id: 'tenant-tylee-davis',
@@ -394,14 +462,34 @@
         ];
 
         // State variables
+        let properties = [];
         let tenants = [];
         let isDrawing = false;
         let hasSignature = false;
         let signatureMode = 'draw'; // 'draw' or 'typed'
         let canvas, ctx;
 
+        // Sandbox-safe storage wrapper (prevents SecurityError in mobile iframes)
+        const safeStorage = {
+            getItem(key) {
+                try {
+                    return window.localStorage.getItem(key);
+                } catch (e) {
+                    return null;
+                }
+            },
+            setItem(key, val) {
+                try {
+                    window.localStorage.setItem(key, val);
+                } catch (e) {
+                    // Fallback gracefully to in-memory state when sandboxed
+                }
+            }
+        };
+
         // Initialize application on load
         window.addEventListener('DOMContentLoaded', () => {
+            loadPropertiesFromStorage();
             loadTenantsFromStorage();
             initDefaults();
             initSignaturePad();
@@ -412,45 +500,213 @@
             });
         });
 
-        // Load saved tenants from localStorage (with safe fallback)
-        function loadTenantsFromStorage() {
-            try {
-                const raw = localStorage.getItem(TENANTS_STORAGE_KEY);
-                if (raw) {
+        // ================= PROPERTY MANAGEMENT =================
+
+        function loadPropertiesFromStorage() {
+            const raw = safeStorage.getItem(PROPERTIES_STORAGE_KEY);
+            if (raw) {
+                try {
                     const parsed = JSON.parse(raw);
-                    if (Array.isArray(parsed) && parsed.length > 0) {
-                        tenants = parsed;
-                    } else {
-                        tenants = [...DEFAULT_TENANTS];
-                    }
-                } else {
+                    properties = Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DEFAULT_PROPERTIES];
+                } catch (e) {
+                    properties = [...DEFAULT_PROPERTIES];
+                }
+            } else {
+                properties = [...DEFAULT_PROPERTIES];
+            }
+
+            const savedSelectedId = safeStorage.getItem(SELECTED_PROPERTY_STORAGE_KEY);
+            renderPropertyDropdown(savedSelectedId);
+        }
+
+        function persistPropertiesToStorage(selectedId) {
+            safeStorage.setItem(PROPERTIES_STORAGE_KEY, JSON.stringify(properties));
+            if (selectedId) {
+                safeStorage.setItem(SELECTED_PROPERTY_STORAGE_KEY, selectedId);
+            }
+        }
+
+        function renderPropertyDropdown(preferredId = null) {
+            const selectEl = document.getElementById('property-select');
+            if (!selectEl) return;
+            const currentVal = preferredId || selectEl.value;
+            selectEl.innerHTML = '';
+
+            properties.forEach((prop) => {
+                const option = document.createElement('option');
+                option.value = prop.id;
+                option.textContent = prop.address;
+                selectEl.appendChild(option);
+            });
+
+            const exists = properties.some((p) => p.id === currentVal);
+            selectEl.value = exists ? currentVal : properties[0].id;
+        }
+
+        function getSelectedProperty() {
+            const selectEl = document.getElementById('property-select');
+            const selectedId = selectEl ? selectEl.value : null;
+            return properties.find((p) => p.id === selectedId) || properties[0];
+        }
+
+        function getSelectedPropertyAddress() {
+            const prop = getSelectedProperty();
+            return prop ? prop.address : '102 Church St, Bethesda, OH';
+        }
+
+        // Ensure a matching property entry exists when a tenant has a custom address, and select it
+        function selectOrEnsurePropertyByAddress(address, fallbackRent = 800.00) {
+            const cleanAddr = (address || '102 Church St, Bethesda, OH').trim();
+            let match = properties.find((p) => p.address.toLowerCase() === cleanAddr.toLowerCase());
+            if (!match) {
+                match = {
+                    id: 'prop-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                    address: cleanAddr,
+                    rent: fallbackRent
+                };
+                properties.push(match);
+                renderPropertyDropdown(match.id);
+                persistPropertiesToStorage(match.id);
+            } else {
+                document.getElementById('property-select').value = match.id;
+                persistPropertiesToStorage(match.id);
+            }
+        }
+
+        function onPropertySelectChange() {
+            cancelRemoveProperty();
+            const prop = getSelectedProperty();
+            if (!prop) return;
+
+            persistPropertiesToStorage(prop.id);
+
+            // If the property has a default rent and the currently selected tenant doesn't override it for a different property, sync rent
+            const tenant = getSelectedTenant();
+            if (tenant && tenant.address && tenant.address.toLowerCase() === prop.address.toLowerCase()) {
+                const rentVal = Number(tenant.rent || prop.rent || 800).toFixed(2);
+                document.getElementById('amount-due').value = rentVal;
+                document.getElementById('amount-paid').value = rentVal;
+            } else if (prop.rent !== undefined && prop.rent !== null) {
+                const rentVal = Number(prop.rent).toFixed(2);
+                document.getElementById('amount-due').value = rentVal;
+                document.getElementById('amount-paid').value = rentVal;
+            }
+
+            calculateBalance();
+            showToast(`Selected ${prop.address}`);
+        }
+
+        function toggleAddPropertyPanel(show) {
+            const panel = document.getElementById('add-property-panel');
+            cancelRemoveProperty();
+            if (show) {
+                document.getElementById('new-property-address').value = '';
+                document.getElementById('new-property-rent').value = '800.00';
+                panel.classList.remove('hidden');
+                setTimeout(() => document.getElementById('new-property-address').focus(), 50);
+            } else {
+                panel.classList.add('hidden');
+            }
+        }
+
+        function saveNewProperty() {
+            const addressInput = document.getElementById('new-property-address');
+            const rentInput = document.getElementById('new-property-rent');
+
+            const address = addressInput.value.trim();
+            if (!address) {
+                showToast("Please enter the property address.", true);
+                addressInput.focus();
+                return;
+            }
+
+            const existing = properties.find((p) => p.address.toLowerCase() === address.toLowerCase());
+            if (existing) {
+                renderPropertyDropdown(existing.id);
+                onPropertySelectChange();
+                toggleAddPropertyPanel(false);
+                showToast("Property already in list — selected it!");
+                return;
+            }
+
+            const parsedRent = parseFloat(rentInput.value);
+            const rent = !isNaN(parsedRent) && parsedRent >= 0 ? parsedRent : 800.00;
+
+            const newProp = {
+                id: 'prop-' + Date.now(),
+                address,
+                rent
+            };
+
+            properties.push(newProp);
+            renderPropertyDropdown(newProp.id);
+            persistPropertiesToStorage(newProp.id);
+
+            const formattedRent = rent.toFixed(2);
+            document.getElementById('amount-due').value = formattedRent;
+            document.getElementById('amount-paid').value = formattedRent;
+            calculateBalance();
+
+            toggleAddPropertyPanel(false);
+            showToast(`Added ${address} to properties`);
+        }
+
+        function promptRemoveProperty() {
+            if (properties.length <= 1) {
+                showToast("At least one property must remain in the list.", true);
+                return;
+            }
+            const prop = getSelectedProperty();
+            if (!prop) return;
+
+            document.getElementById('delete-property-name').textContent = prop.address;
+            document.getElementById('delete-property-confirm').classList.remove('hidden');
+        }
+
+        function cancelRemoveProperty() {
+            document.getElementById('delete-property-confirm').classList.add('hidden');
+        }
+
+        function confirmRemoveProperty() {
+            if (properties.length <= 1) {
+                cancelRemoveProperty();
+                return;
+            }
+            const propToRemove = getSelectedProperty();
+            properties = properties.filter((p) => p.id !== propToRemove.id);
+
+            renderPropertyDropdown(properties[0].id);
+            persistPropertiesToStorage(properties[0].id);
+            cancelRemoveProperty();
+            showToast(`Removed ${propToRemove.address}`);
+        }
+
+        // ================= TENANT MANAGEMENT =================
+
+        // Load saved tenants safely
+        function loadTenantsFromStorage() {
+            const raw = safeStorage.getItem(TENANTS_STORAGE_KEY);
+            if (raw) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    tenants = Array.isArray(parsed) && parsed.length > 0 ? parsed : [...DEFAULT_TENANTS];
+                } catch (e) {
                     tenants = [...DEFAULT_TENANTS];
                 }
-            } catch (e) {
-                console.warn('localStorage unavailable, using in-memory tenant list:', e);
+            } else {
                 tenants = [...DEFAULT_TENANTS];
             }
 
-            let savedSelectedId = null;
-            try {
-                savedSelectedId = localStorage.getItem(SELECTED_TENANT_STORAGE_KEY);
-            } catch (e) {
-                // Ignore storage read error
-            }
-
+            const savedSelectedId = safeStorage.getItem(SELECTED_TENANT_STORAGE_KEY);
             renderTenantDropdown(savedSelectedId);
             applySelectedTenantToReceipt(false);
         }
 
-        // Persist tenants list and currently selected tenant ID to localStorage
+        // Persist tenants list and currently selected tenant ID safely
         function persistTenantsToStorage(selectedId) {
-            try {
-                localStorage.setItem(TENANTS_STORAGE_KEY, JSON.stringify(tenants));
-                if (selectedId) {
-                    localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, selectedId);
-                }
-            } catch (e) {
-                console.warn('Could not save tenants to localStorage:', e);
+            safeStorage.setItem(TENANTS_STORAGE_KEY, JSON.stringify(tenants));
+            if (selectedId) {
+                safeStorage.setItem(SELECTED_TENANT_STORAGE_KEY, selectedId);
             }
         }
 
@@ -485,13 +741,13 @@
             return tenant ? tenant.name : 'Tenant';
         }
 
-        // Apply selected tenant's address and standard rent to receipt fields
+        // Apply selected tenant's property and standard rent to receipt fields
         function applySelectedTenantToReceipt(notify = false) {
             const tenant = getSelectedTenant();
             if (!tenant) return;
 
-            document.getElementById('property-address').value = tenant.address || '102 Church St, Bethesda, OH';
             const formattedRent = Number(tenant.rent || 0).toFixed(2);
+            selectOrEnsurePropertyByAddress(tenant.address || '102 Church St, Bethesda, OH', Number(tenant.rent || 800));
             document.getElementById('amount-due').value = formattedRent;
             document.getElementById('amount-paid').value = formattedRent;
 
@@ -515,9 +771,10 @@
             cancelRemoveTenant();
 
             if (show) {
+                const currentProp = getSelectedProperty();
                 document.getElementById('new-tenant-name').value = '';
-                document.getElementById('new-tenant-address').value = '102 Church St, Bethesda, OH';
-                document.getElementById('new-tenant-rent').value = '800.00';
+                document.getElementById('new-tenant-address').value = currentProp ? currentProp.address : '102 Church St, Bethesda, OH';
+                document.getElementById('new-tenant-rent').value = currentProp && currentProp.rent ? Number(currentProp.rent).toFixed(2) : '800.00';
                 panel.classList.remove('hidden');
                 setTimeout(() => document.getElementById('new-tenant-name').focus(), 50);
             } else {
@@ -525,7 +782,7 @@
             }
         }
 
-        // Validate and save a new tenant to the dropdown and localStorage
+        // Validate and save a new tenant to the dropdown and storage
         function saveNewTenant() {
             const nameInput = document.getElementById('new-tenant-name');
             const addressInput = document.getElementById('new-tenant-address');
@@ -538,7 +795,7 @@
                 return;
             }
 
-            const address = addressInput.value.trim() || '102 Church St, Bethesda, OH';
+            const address = addressInput.value.trim() || getSelectedPropertyAddress();
             const parsedRent = parseFloat(rentInput.value);
             const rent = !isNaN(parsedRent) && parsedRent >= 0 ? parsedRent : 800.00;
 
@@ -815,7 +1072,7 @@
         // Reset form back to currently selected tenant's defaults
         function resetReceiptForm() {
             const currentTenant = getSelectedTenant() || DEFAULT_TENANTS[0];
-            document.getElementById('property-address').value = currentTenant.address || '102 Church St, Bethesda, OH';
+            selectOrEnsurePropertyByAddress(currentTenant.address || '102 Church St, Bethesda, OH', Number(currentTenant.rent || 800));
             document.getElementById('landlord-name').value = 'Antonio Pabon';
             const formattedRent = Number(currentTenant.rent || 800).toFixed(2);
             document.getElementById('amount-due').value = formattedRent;
@@ -898,7 +1155,7 @@
             const datePaid = document.getElementById('date-paid').value || 'receipt';
             const tenantName = getSelectedTenantName().trim();
             const rentalPeriod = (document.getElementById('rental-period').value || '').trim();
-            const propertyAddress = (document.getElementById('property-address').value || '102 Church St, Bethesda, OH').trim();
+            const propertyAddress = getSelectedPropertyAddress().trim();
             const amountPaid = parseFloat(document.getElementById('amount-paid').value || '800').toFixed(2);
             const sanitizedTenant = tenantName.replace(/[^a-zA-Z0-9]+/g, '_');
             const fileName = `Rent_Receipt_${sanitizedTenant}_${datePaid}.png`;
