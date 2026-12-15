@@ -1,0 +1,993 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Official Rent Receipt - 102 Church St</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas for crisp PNG image export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Google Fonts: Inter & Dancing Script for typed signature option -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        signature: ['"Dancing Script"', 'cursive'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Custom styles for signature pad and clean printing */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #signature-canvas {
+            touch-action: none; /* Prevents scrolling while signing on mobile */
+            cursor: crosshair;
+        }
+
+        /* Print optimization */
+        @media print {
+            body {
+                background: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #receipt-capture-area {
+                box-shadow: none !important;
+                border: 2px solid #1e293b !important;
+                max-width: 100% !important;
+                width: 100% !important;
+                margin: 0 !important;
+                padding: 24px !important;
+            }
+            input, select, textarea {
+                border: none !important;
+                background: transparent !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+                appearance: none !important;
+                -webkit-appearance: none !important;
+            }
+            /* Hide placeholder text when printing if empty */
+            input::placeholder {
+                color: transparent !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen py-4 px-3 sm:py-8 sm:px-6 flex flex-col items-center">
+
+    <!-- Top Action Bar (Hidden on Print) -->
+    <div class="no-print w-full max-w-2xl mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900">Rent Receipt Generator</h1>
+            <p class="text-xs sm:text-sm text-slate-500">Fill date paid, sign below, and save or print.</p>
+        </div>
+        <button type="button" onclick="resetReceiptForm()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg shadow-sm hover:bg-slate-50 active:bg-slate-100 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Reset Form
+        </button>
+    </div>
+
+    <!-- Toast Notification Banner (Replaces alert()) -->
+    <div id="toast-banner" class="no-print fixed top-4 left-1/2 transform -translate-x-1/2 z-50 hidden transition-all duration-300">
+        <div id="toast-content" class="px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 bg-slate-900 text-white">
+            <span id="toast-message">Notification</span>
+        </div>
+    </div>
+
+    <!-- Main Printable & Capturable Receipt Card -->
+    <div id="receipt-capture-area" class="w-full max-w-2xl bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+        
+        <!-- Receipt Header Banner -->
+        <div class="bg-slate-900 text-white px-5 py-5 sm:px-8 sm:py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 mb-1.5">
+                    OFFICIAL PAYMENT RECEIPT
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">RENT RECEIPT</h2>
+            </div>
+            <div class="sm:text-right flex flex-row sm:flex-col justify-between items-center sm:items-end border-t border-slate-700 pt-3 sm:border-0 sm:pt-0">
+                <div class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Receipt No.</div>
+                <input type="text" id="receipt-number" class="bg-slate-800/80 text-white font-mono text-sm sm:text-base font-bold px-2.5 py-1 rounded-md border border-slate-700 focus:outline-none focus:border-emerald-400 w-36 sm:text-right" aria-label="Receipt Number">
+            </div>
+        </div>
+
+        <!-- Receipt Body -->
+        <div class="p-5 sm:p-8 space-y-6">
+
+            <!-- Date Paid & Rental Period Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200/80">
+                <!-- Date Paid -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="date-paid" class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                            Date Paid <span class="text-rose-500 no-print">*</span>
+                        </label>
+                        <button type="button" onclick="setTodayDate()" class="no-print text-xs font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded transition">
+                            Today
+                        </button>
+                    </div>
+                    <input type="date" id="date-paid" onchange="onDatePaidChange()" class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-lg text-sm sm:text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+
+                <!-- Rental Period -->
+                <div>
+                    <label for="rental-period" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                        For Rental Period
+                    </label>
+                    <input type="text" id="rental-period" placeholder="e.g., December 2026" class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-lg text-sm sm:text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                </div>
+            </div>
+
+            <!-- Parties & Property Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <!-- Received From (Tenant Dropdown + Add/Remove Controls) -->
+                <div class="p-4 rounded-xl border border-slate-200 bg-white">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <label for="tenant-select" class="block text-xs font-bold uppercase tracking-wider text-slate-400">
+                            Received From (Tenant)
+                        </label>
+                        <div class="no-print flex items-center gap-1.5">
+                            <button type="button" onclick="toggleAddTenantPanel(true)" class="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2 py-0.5 rounded-md transition">
+                                <span>+ Add Tenant</span>
+                            </button>
+                            <button type="button" id="remove-tenant-btn" onclick="promptRemoveTenant()" title="Remove selected tenant" aria-label="Remove selected tenant" class="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tenant Dropdown Selector -->
+                    <div class="relative">
+                        <select id="tenant-select" onchange="onTenantSelectChange()" class="w-full text-base sm:text-lg font-bold text-slate-900 bg-slate-50/70 hover:bg-slate-100/70 border border-slate-200 rounded-lg px-2.5 py-1.5 pr-8 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition cursor-pointer">
+                            <!-- Populated dynamically from localStorage -->
+                        </select>
+                    </div>
+
+                    <!-- Inline Delete Confirmation Bar (No confirm() used) -->
+                    <div id="delete-tenant-confirm" class="no-print hidden mt-2.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-between gap-2">
+                        <span class="text-xs font-semibold text-rose-800">Remove <strong id="delete-tenant-name">tenant</strong>?</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="confirmRemoveTenant()" class="px-2.5 py-1 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-md transition">
+                                Remove
+                            </button>
+                            <button type="button" onclick="cancelRemoveTenant()" class="px-2 py-1 text-xs font-semibold text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-md transition">
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Received By (Landlord) -->
+                <div class="p-4 rounded-xl border border-slate-200 bg-white">
+                    <label for="landlord-name" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Received By (Landlord)
+                    </label>
+                    <input type="text" id="landlord-name" value="Antonio Pabon" class="w-full text-base sm:text-lg font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-blue-500 focus:outline-none py-1 transition">
+                </div>
+
+                <!-- Inline "+ Add Tenant" Panel (Hidden on Print & when closed) -->
+                <div id="add-tenant-panel" class="no-print hidden sm:col-span-2 p-4 rounded-xl border-2 border-blue-200 bg-blue-50/60 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-900">Add New Tenant to Saved List</h3>
+                        <button type="button" onclick="toggleAddTenantPanel(false)" class="text-xs font-semibold text-slate-500 hover:text-slate-800">Close</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label for="new-tenant-name" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Tenant Name <span class="text-rose-500">*</span>
+                            </label>
+                            <input type="text" id="new-tenant-name" placeholder="e.g., Jordan Smith" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="new-tenant-address" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Property / Unit Address
+                            </label>
+                            <input type="text" id="new-tenant-address" value="102 Church St, Bethesda, OH" placeholder="102 Church St, Bethesda, OH" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="new-tenant-rent" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                                Monthly Rent ($)
+                            </label>
+                            <input type="number" id="new-tenant-rent" value="800.00" step="0.01" min="0" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button type="button" onclick="toggleAddTenantPanel(false)" class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition">
+                            Cancel
+                        </button>
+                        <button type="button" onclick="saveNewTenant()" class="px-4 py-2 text-xs sm:text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-lg shadow-sm transition">
+                            Save Tenant
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Rental Property Address (Full Width) -->
+                <div class="sm:col-span-2 p-4 rounded-xl border border-slate-200 bg-white flex items-start gap-3">
+                    <div class="mt-0.5 text-slate-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                        </svg>
+                    </div>
+                    <div class="w-full">
+                        <label for="property-address" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                            Rental Property Address
+                        </label>
+                        <input type="text" id="property-address" value="102 Church St, Bethesda, OH" class="w-full text-base sm:text-lg font-bold text-slate-900 bg-transparent border-b border-transparent hover:border-slate-200 focus:border-blue-500 focus:outline-none py-0.5 transition">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Financial Summary Table -->
+            <div class="rounded-xl border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex justify-between items-center">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Payment Summary</span>
+                    <span id="payment-status-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                        PAID IN FULL
+                    </span>
+                </div>
+                
+                <div class="divide-y divide-slate-100 bg-white">
+                    <!-- Amount Due -->
+                    <div class="px-4 py-3 flex items-center justify-between gap-4">
+                        <label for="amount-due" class="text-sm font-medium text-slate-600">Rent Amount Due</label>
+                        <div class="relative flex items-center">
+                            <span class="text-slate-500 font-semibold mr-1">$</span>
+                            <input type="number" id="amount-due" value="800.00" step="0.01" min="0" oninput="calculateBalance()" class="w-28 text-right font-semibold text-slate-900 bg-slate-50/70 border border-slate-200 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+
+                    <!-- Amount Paid -->
+                    <div class="px-4 py-3 flex items-center justify-between gap-4 bg-emerald-50/30">
+                        <label for="amount-paid" class="text-sm font-bold text-slate-900">Amount Paid</label>
+                        <div class="relative flex items-center">
+                            <span class="text-emerald-700 font-bold mr-1">$</span>
+                            <input type="number" id="amount-paid" value="800.00" step="0.01" min="0" oninput="calculateBalance()" class="w-28 text-right text-base font-extrabold text-emerald-700 bg-white border border-emerald-300 rounded-md px-2 py-1 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                    </div>
+
+                    <!-- Balance Due -->
+                    <div class="px-4 py-3 flex items-center justify-between gap-4 bg-slate-50/50">
+                        <span class="text-sm font-semibold text-slate-600">Remaining Balance Due</span>
+                        <span id="balance-due-display" class="text-base font-bold text-slate-900">$0.00</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Method & Notes -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="payment-method" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Payment Method
+                    </label>
+                    <select id="payment-method" class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-lg text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="Cash">Cash</option>
+                        <option value="Zelle">Zelle</option>
+                        <option value="Venmo">Venmo</option>
+                        <option value="Cash App">Cash App</option>
+                        <option value="Check">Check</option>
+                        <option value="Money Order">Money Order</option>
+                        <option value="Bank Transfer / ACH">Bank Transfer / ACH</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="payment-notes" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Notes / Memo (Optional)
+                    </label>
+                    <input type="text" id="payment-notes" placeholder="e.g., Thank you!" class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+            </div>
+
+            <!-- Landlord Signature Section -->
+            <div class="pt-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">
+                        Landlord Signature (Antonio Pabon) <span class="text-rose-500 no-print">*</span>
+                    </label>
+                    
+                    <!-- Controls for Drawing vs Typing Signature -->
+                    <div class="no-print flex items-center gap-2">
+                        <button type="button" id="toggle-sig-mode-btn" onclick="toggleSignatureMode()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-md transition">
+                            Switch to Typed Signature
+                        </button>
+                        <button type="button" id="clear-sig-btn" onclick="clearSignature()" class="text-xs font-semibold text-rose-600 hover:text-rose-800 bg-rose-50 hover:bg-rose-100 px-2.5 py-1 rounded-md transition">
+                            Clear
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Draw Signature Pad -->
+                <div id="draw-signature-container" class="relative w-full h-36 sm:h-40 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl overflow-hidden">
+                    <canvas id="signature-canvas" class="w-full h-full block"></canvas>
+                    <div id="signature-placeholder" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-slate-400 select-none">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mb-1 opacity-60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                        </svg>
+                        <span class="text-xs sm:text-sm font-medium">Sign here with finger or mouse</span>
+                    </div>
+                    <!-- Baseline inside pad -->
+                    <div class="pointer-events-none absolute bottom-5 left-6 right-6 border-b border-slate-300"></div>
+                </div>
+
+                <!-- Typed Signature Alternative -->
+                <div id="typed-signature-container" class="hidden w-full h-36 sm:h-40 bg-slate-50 border-2 border-slate-300 rounded-xl flex flex-col justify-center px-6 relative">
+                    <input type="text" id="typed-signature-input" value="Antonio Pabon" placeholder="Type full name to sign" class="w-full bg-transparent font-signature text-4xl sm:text-5xl text-slate-900 focus:outline-none text-center">
+                    <div class="pointer-events-none absolute bottom-5 left-6 right-6 border-b border-slate-300"></div>
+                </div>
+
+                <div class="mt-2 flex justify-between items-center text-xs text-slate-500">
+                    <span>Authorized Signature: <strong class="text-slate-700" id="sig-sub-name">Antonio Pabon</strong></span>
+                    <span id="signed-timestamp" class="font-mono text-[11px] text-slate-400"></span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Bottom Export / Save Action Buttons (Hidden on Print) -->
+    <div class="no-print w-full max-w-2xl mt-5 space-y-3">
+        <!-- Primary Web Share Button (Opens mobile share sheet to Text / Email PNG) -->
+        <button type="button" onclick="shareReceiptImage()" class="w-full py-4 px-5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-base sm:text-lg rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+            Share Receipt (Text / Email)
+        </button>
+
+        <!-- Secondary Save & Print Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <!-- Download PNG Image Button -->
+            <button type="button" onclick="downloadReceiptImage()" class="w-full py-3.5 px-5 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm sm:text-base rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Save Receipt Image (PNG)
+            </button>
+
+            <!-- Print / Save PDF Button -->
+            <button type="button" onclick="printReceipt()" class="w-full py-3.5 px-5 bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-bold text-sm sm:text-base rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+                Print / Save as PDF
+            </button>
+        </div>
+    </div>
+
+    <p class="no-print text-xs text-slate-400 mt-4 text-center max-w-md">
+        Tip: On mobile, tap <strong>Share Receipt (Text / Email)</strong> to open your phone's share sheet and text the signed receipt straight to Tylee Davis.
+    </p>
+
+    <script>
+        // Storage keys and default seed tenant
+        const TENANTS_STORAGE_KEY = 'pabon_rent_receipt_tenants_v1';
+        const SELECTED_TENANT_STORAGE_KEY = 'pabon_rent_receipt_selected_tenant_v1';
+        const DEFAULT_TENANTS = [
+            {
+                id: 'tenant-tylee-davis',
+                name: 'Tylee Davis',
+                address: '102 Church St, Bethesda, OH',
+                rent: 800.00
+            }
+        ];
+
+        // State variables
+        let tenants = [];
+        let isDrawing = false;
+        let hasSignature = false;
+        let signatureMode = 'draw'; // 'draw' or 'typed'
+        let canvas, ctx;
+
+        // Initialize application on load
+        window.addEventListener('DOMContentLoaded', () => {
+            loadTenantsFromStorage();
+            initDefaults();
+            initSignaturePad();
+            
+            // Keep signature sub-label synced if landlord name is edited
+            document.getElementById('landlord-name').addEventListener('input', (e) => {
+                document.getElementById('sig-sub-name').textContent = e.target.value || 'Landlord';
+            });
+        });
+
+        // Load saved tenants from localStorage (with safe fallback)
+        function loadTenantsFromStorage() {
+            try {
+                const raw = localStorage.getItem(TENANTS_STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed) && parsed.length > 0) {
+                        tenants = parsed;
+                    } else {
+                        tenants = [...DEFAULT_TENANTS];
+                    }
+                } else {
+                    tenants = [...DEFAULT_TENANTS];
+                }
+            } catch (e) {
+                console.warn('localStorage unavailable, using in-memory tenant list:', e);
+                tenants = [...DEFAULT_TENANTS];
+            }
+
+            let savedSelectedId = null;
+            try {
+                savedSelectedId = localStorage.getItem(SELECTED_TENANT_STORAGE_KEY);
+            } catch (e) {
+                // Ignore storage read error
+            }
+
+            renderTenantDropdown(savedSelectedId);
+            applySelectedTenantToReceipt(false);
+        }
+
+        // Persist tenants list and currently selected tenant ID to localStorage
+        function persistTenantsToStorage(selectedId) {
+            try {
+                localStorage.setItem(TENANTS_STORAGE_KEY, JSON.stringify(tenants));
+                if (selectedId) {
+                    localStorage.setItem(SELECTED_TENANT_STORAGE_KEY, selectedId);
+                }
+            } catch (e) {
+                console.warn('Could not save tenants to localStorage:', e);
+            }
+        }
+
+        // Populate the <select> dropdown with saved tenants
+        function renderTenantDropdown(preferredId = null) {
+            const selectEl = document.getElementById('tenant-select');
+            const currentVal = preferredId || selectEl.value;
+            selectEl.innerHTML = '';
+
+            tenants.forEach((tenant) => {
+                const option = document.createElement('option');
+                option.value = tenant.id;
+                option.textContent = tenant.name;
+                selectEl.appendChild(option);
+            });
+
+            // Restore selected tenant if it exists, otherwise default to first
+            const exists = tenants.some((t) => t.id === currentVal);
+            selectEl.value = exists ? currentVal : tenants[0].id;
+        }
+
+        // Get currently selected tenant object
+        function getSelectedTenant() {
+            const selectEl = document.getElementById('tenant-select');
+            const selectedId = selectEl ? selectEl.value : null;
+            return tenants.find((t) => t.id === selectedId) || tenants[0];
+        }
+
+        // Helper for display name used by export/share functions
+        function getSelectedTenantName() {
+            const tenant = getSelectedTenant();
+            return tenant ? tenant.name : 'Tenant';
+        }
+
+        // Apply selected tenant's address and standard rent to receipt fields
+        function applySelectedTenantToReceipt(notify = false) {
+            const tenant = getSelectedTenant();
+            if (!tenant) return;
+
+            document.getElementById('property-address').value = tenant.address || '102 Church St, Bethesda, OH';
+            const formattedRent = Number(tenant.rent || 0).toFixed(2);
+            document.getElementById('amount-due').value = formattedRent;
+            document.getElementById('amount-paid').value = formattedRent;
+
+            calculateBalance();
+            persistTenantsToStorage(tenant.id);
+
+            if (notify) {
+                showToast(`Selected ${tenant.name}`);
+            }
+        }
+
+        // Handle user changing tenant in dropdown
+        function onTenantSelectChange() {
+            cancelRemoveTenant();
+            applySelectedTenantToReceipt(true);
+        }
+
+        // Show or hide the "+ Add Tenant" inline panel
+        function toggleAddTenantPanel(show) {
+            const panel = document.getElementById('add-tenant-panel');
+            cancelRemoveTenant();
+
+            if (show) {
+                document.getElementById('new-tenant-name').value = '';
+                document.getElementById('new-tenant-address').value = '102 Church St, Bethesda, OH';
+                document.getElementById('new-tenant-rent').value = '800.00';
+                panel.classList.remove('hidden');
+                setTimeout(() => document.getElementById('new-tenant-name').focus(), 50);
+            } else {
+                panel.classList.add('hidden');
+            }
+        }
+
+        // Validate and save a new tenant to the dropdown and localStorage
+        function saveNewTenant() {
+            const nameInput = document.getElementById('new-tenant-name');
+            const addressInput = document.getElementById('new-tenant-address');
+            const rentInput = document.getElementById('new-tenant-rent');
+
+            const name = nameInput.value.trim();
+            if (!name) {
+                showToast("Please enter the new tenant's name.", true);
+                nameInput.focus();
+                return;
+            }
+
+            const address = addressInput.value.trim() || '102 Church St, Bethesda, OH';
+            const parsedRent = parseFloat(rentInput.value);
+            const rent = !isNaN(parsedRent) && parsedRent >= 0 ? parsedRent : 800.00;
+
+            const newTenant = {
+                id: 'tenant-' + Date.now(),
+                name,
+                address,
+                rent
+            };
+
+            tenants.push(newTenant);
+            renderTenantDropdown(newTenant.id);
+            persistTenantsToStorage(newTenant.id);
+            applySelectedTenantToReceipt(false);
+            toggleAddTenantPanel(false);
+            showToast(`Added ${name} to tenant list`);
+        }
+
+        // Show inline delete confirmation for currently selected tenant
+        function promptRemoveTenant() {
+            if (tenants.length <= 1) {
+                showToast("At least one tenant must remain in the list.", true);
+                return;
+            }
+            const tenant = getSelectedTenant();
+            if (!tenant) return;
+
+            document.getElementById('delete-tenant-name').textContent = tenant.name;
+            document.getElementById('delete-tenant-confirm').classList.remove('hidden');
+        }
+
+        // Cancel inline delete confirmation
+        function cancelRemoveTenant() {
+            document.getElementById('delete-tenant-confirm').classList.add('hidden');
+        }
+
+        // Confirm deletion of currently selected tenant
+        function confirmRemoveTenant() {
+            if (tenants.length <= 1) {
+                cancelRemoveTenant();
+                return;
+            }
+            const tenantToRemove = getSelectedTenant();
+            tenants = tenants.filter((t) => t.id !== tenantToRemove.id);
+
+            renderTenantDropdown(tenants[0].id);
+            persistTenantsToStorage(tenants[0].id);
+            applySelectedTenantToReceipt(false);
+            cancelRemoveTenant();
+            showToast(`Removed ${tenantToRemove.name}`);
+        }
+
+        // Set initial dates, receipt number, and rental period
+        function initDefaults() {
+            const now = new Date();
+            
+            // Format YYYY-MM-DD in local time
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const todayStr = `${year}-${month}-${day}`;
+            
+            // Set Date Paid to today by default (user can change easily)
+            document.getElementById('date-paid').value = todayStr;
+            
+            // Set Receipt Number based on date (e.g., REC-202612-01)
+            document.getElementById('receipt-number').value = `REC-${year}${month}-${day}`;
+            
+            // Set default Rental Period to current Month Year (e.g., "December 2026")
+            const monthNames = [
+                "January", "February", "March", "April", "May", "June",
+                "July", "August", "September", "October", "November", "December"
+            ];
+            document.getElementById('rental-period').value = `${monthNames[now.getMonth()]} ${year}`;
+            
+            calculateBalance();
+        }
+
+        // Quick-fill "Today" button handler
+        function setTodayDate() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            document.getElementById('date-paid').value = `${year}-${month}-${day}`;
+            onDatePaidChange();
+            showToast("Date Paid set to Today");
+        }
+
+        // Update receipt number and rental period suggestion when Date Paid changes
+        function onDatePaidChange() {
+            const dateVal = document.getElementById('date-paid').value;
+            if (!dateVal) return;
+
+            const parts = dateVal.split('-');
+            if (parts.length === 3) {
+                const year = parts[0];
+                const month = parts[1];
+                const day = parts[2];
+                document.getElementById('receipt-number').value = `REC-${year}${month}-${day}`;
+                
+                const monthNames = [
+                    "January", "February", "March", "April", "May", "June",
+                    "July", "August", "September", "October", "November", "December"
+                ];
+                const monthIdx = parseInt(month, 10) - 1;
+                if (monthNames[monthIdx]) {
+                    document.getElementById('rental-period').value = `${monthNames[monthIdx]} ${year}`;
+                }
+            }
+        }
+
+        // Calculate remaining balance and update status badge
+        function calculateBalance() {
+            const due = parseFloat(document.getElementById('amount-due').value) || 0;
+            const paid = parseFloat(document.getElementById('amount-paid').value) || 0;
+            const balance = Math.max(0, due - paid);
+
+            const balanceDisplay = document.getElementById('balance-due-display');
+            const statusBadge = document.getElementById('payment-status-badge');
+
+            balanceDisplay.textContent = `$${balance.toFixed(2)}`;
+
+            if (paid <= 0) {
+                statusBadge.textContent = "UNPAID";
+                statusBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800";
+                balanceDisplay.className = "text-base font-bold text-rose-600";
+            } else if (balance > 0) {
+                statusBadge.textContent = "PARTIAL PAYMENT";
+                statusBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800";
+                balanceDisplay.className = "text-base font-bold text-amber-600";
+            } else {
+                statusBadge.textContent = "PAID IN FULL";
+                statusBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800";
+                balanceDisplay.className = "text-base font-bold text-slate-900";
+            }
+        }
+
+        // Initialize HTML5 Canvas Signature Pad with high-DPI retina support
+        function initSignaturePad() {
+            canvas = document.getElementById('signature-canvas');
+            ctx = canvas.getContext('2d');
+
+            function resizeCanvas() {
+                // Save existing signature data if resizing
+                const tempImage = hasSignature ? canvas.toDataURL() : null;
+                
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                
+                ctx.scale(dpr, dpr);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#0f172a'; // Slate-900 ink color
+                ctx.lineWidth = 2.75;
+
+                if (tempImage) {
+                    const img = new Image();
+                    img.onload = () => {
+                        ctx.drawImage(img, 0, 0, rect.width, rect.height);
+                    };
+                    img.src = tempImage;
+                }
+            }
+
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            // Helper to get coordinates for both mouse and touch
+            function getCoords(e) {
+                const rect = canvas.getBoundingClientRect();
+                if (e.touches && e.touches.length > 0) {
+                    return {
+                        x: e.touches[0].clientX - rect.left,
+                        y: e.touches[0].clientY - rect.top
+                    };
+                }
+                return {
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top
+                };
+            }
+
+            function startStroke(e) {
+                if (e.type === 'touchstart') e.preventDefault();
+                isDrawing = true;
+                const pos = getCoords(e);
+                ctx.beginPath();
+                ctx.moveTo(pos.x, pos.y);
+                
+                if (!hasSignature) {
+                    hasSignature = true;
+                    document.getElementById('signature-placeholder').classList.add('hidden');
+                    updateSignedTimestamp();
+                }
+            }
+
+            function moveStroke(e) {
+                if (!isDrawing) return;
+                if (e.type === 'touchmove') e.preventDefault();
+                const pos = getCoords(e);
+                ctx.lineTo(pos.x, pos.y);
+                ctx.stroke();
+            }
+
+            function endStroke() {
+                if (!isDrawing) return;
+                isDrawing = false;
+                ctx.closePath();
+            }
+
+            // Mouse events
+            canvas.addEventListener('mousedown', startStroke);
+            canvas.addEventListener('mousemove', moveStroke);
+            window.addEventListener('mouseup', endStroke);
+
+            // Touch events
+            canvas.addEventListener('touchstart', startStroke, { passive: false });
+            canvas.addEventListener('touchmove', moveStroke, { passive: false });
+            canvas.addEventListener('touchend', endStroke);
+        }
+
+        function updateSignedTimestamp() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('signed-timestamp').textContent = `Signed at ${timeStr}`;
+        }
+
+        // Clear signature pad or typed input
+        function clearSignature() {
+            if (signatureMode === 'draw') {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                ctx.clearRect(0, 0, rect.width, rect.height);
+                hasSignature = false;
+                document.getElementById('signature-placeholder').classList.remove('hidden');
+                document.getElementById('signed-timestamp').textContent = '';
+            } else {
+                document.getElementById('typed-signature-input').value = '';
+                document.getElementById('typed-signature-input').focus();
+            }
+        }
+
+        // Toggle between drawn signature and cursive typed signature
+        function toggleSignatureMode() {
+            const drawContainer = document.getElementById('draw-signature-container');
+            const typedContainer = document.getElementById('typed-signature-container');
+            const toggleBtn = document.getElementById('toggle-sig-mode-btn');
+
+            if (signatureMode === 'draw') {
+                signatureMode = 'typed';
+                drawContainer.classList.add('hidden');
+                typedContainer.classList.remove('hidden');
+                toggleBtn.textContent = 'Switch to Draw Signature';
+                
+                // Pre-fill landlord name in typed signature if empty
+                const typedInput = document.getElementById('typed-signature-input');
+                if (!typedInput.value) {
+                    typedInput.value = document.getElementById('landlord-name').value || 'Antonio Pabon';
+                }
+                updateSignedTimestamp();
+            } else {
+                signatureMode = 'draw';
+                typedContainer.classList.add('hidden');
+                drawContainer.classList.remove('hidden');
+                toggleBtn.textContent = 'Switch to Typed Signature';
+                
+                // Re-trigger canvas sizing now that container is visible
+                window.dispatchEvent(new Event('resize'));
+            }
+        }
+        // Reset form back to currently selected tenant's defaults
+        function resetReceiptForm() {
+            const currentTenant = getSelectedTenant() || DEFAULT_TENANTS[0];
+            document.getElementById('property-address').value = currentTenant.address || '102 Church St, Bethesda, OH';
+            document.getElementById('landlord-name').value = 'Antonio Pabon';
+            const formattedRent = Number(currentTenant.rent || 800).toFixed(2);
+            document.getElementById('amount-due').value = formattedRent;
+            document.getElementById('amount-paid').value = formattedRent;
+            document.getElementById('payment-method').value = 'Cash';
+            document.getElementById('payment-notes').value = '';
+            document.getElementById('sig-sub-name').textContent = 'Antonio Pabon';
+            
+            // Clear signature
+            if (signatureMode === 'typed') {
+                toggleSignatureMode();
+            }
+            clearSignature();
+            
+            // Reset date to today
+            initDefaults();
+            showToast(`Form reset for ${currentTenant.name}`);
+        }
+
+        // Validate required fields gently before export
+        function validateReceipt() {
+            const datePaid = document.getElementById('date-paid').value;
+            if (!datePaid) {
+                showToast("Please select the Date Paid first.", true);
+                document.getElementById('date-paid').focus();
+                return false;
+            }
+            
+            if (signatureMode === 'draw' && !hasSignature) {
+                showToast("Please sign the receipt before saving.", true);
+                return false;
+            }
+            if (signatureMode === 'typed' && !document.getElementById('typed-signature-input').value.trim()) {
+                showToast("Please enter your signature before saving.", true);
+                document.getElementById('typed-signature-input').focus();
+                return false;
+            }
+            return true;
+        }
+
+        // Print or Save as PDF
+        function printReceipt() {
+            if (!validateReceipt()) return;
+            window.print();
+        }
+
+        // Helper: Render the receipt DOM node into a high-res PNG canvas
+        async function renderReceiptCanvas() {
+            const captureElement = document.getElementById('receipt-capture-area');
+            const noPrintInside = captureElement.querySelectorAll('.no-print');
+            noPrintInside.forEach(el => el.style.display = 'none');
+
+            try {
+                return await html2canvas(captureElement, {
+                    scale: 2, // Retina crispness
+                    backgroundColor: '#ffffff',
+                    useCORS: true,
+                    logging: false
+                });
+            } finally {
+                // Always restore .no-print elements
+                noPrintInside.forEach(el => el.style.display = '');
+            }
+        }
+
+        // Helper: Trigger standard PNG file download
+        function triggerPngDownload(dataUrl, fileName) {
+            const link = document.createElement('a');
+            link.download = fileName;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Share the receipt PNG via the native Web Share API (with graceful download fallback)
+        async function shareReceiptImage() {
+            if (!validateReceipt()) return;
+
+            const datePaid = document.getElementById('date-paid').value || 'receipt';
+            const tenantName = getSelectedTenantName().trim();
+            const rentalPeriod = (document.getElementById('rental-period').value || '').trim();
+            const propertyAddress = (document.getElementById('property-address').value || '102 Church St, Bethesda, OH').trim();
+            const amountPaid = parseFloat(document.getElementById('amount-paid').value || '800').toFixed(2);
+            const sanitizedTenant = tenantName.replace(/[^a-zA-Z0-9]+/g, '_');
+            const fileName = `Rent_Receipt_${sanitizedTenant}_${datePaid}.png`;
+
+            showToast("Preparing receipt to share...");
+
+            try {
+                const canvasResult = await renderReceiptCanvas();
+
+                // Convert canvas to PNG Blob
+                const blob = await new Promise((resolve) => canvasResult.toBlob(resolve, 'image/png'));
+                if (!blob) {
+                    throw new Error("Could not create PNG blob.");
+                }
+
+                const file = new File([blob], fileName, { type: 'image/png' });
+                const shareData = {
+                    files: [file],
+                    title: `Rent Receipt - ${tenantName}`,
+                    text: `Rent receipt for ${rentalPeriod ? rentalPeriod + ' ' : ''}(${propertyAddress}) - $${amountPaid} paid on ${datePaid}.`
+                };
+
+                // Check if Web Share API supports sharing files in this browser
+                if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                    await navigator.share(shareData);
+                    showToast("Receipt shared!");
+                } else {
+                    // Graceful fallback: download the PNG and notify the user
+                    triggerPngDownload(canvasResult.toDataURL('image/png'), fileName);
+                    showToast("Direct sharing isn't supported in this viewer — saved PNG instead!");
+                }
+            } catch (err) {
+                // Ignore user-initiated cancellation of the native share sheet
+                if (err && err.name === 'AbortError') {
+                    showToast("Share canceled");
+                    return;
+                }
+                console.error("Share error:", err);
+                try {
+                    const fallbackCanvas = await renderReceiptCanvas();
+                    triggerPngDownload(fallbackCanvas.toDataURL('image/png'), fileName);
+                    showToast("Native share unavailable here — downloaded PNG instead.");
+                } catch (fallbackErr) {
+                    showToast("Could not share or download in this preview. Open via GitHub Pages or take a screenshot.", true);
+                }
+            }
+        }
+
+        // Export the receipt card as a high-res PNG image
+        async function downloadReceiptImage() {
+            if (!validateReceipt()) return;
+
+            const datePaid = document.getElementById('date-paid').value || 'receipt';
+            const tenantName = getSelectedTenantName().trim();
+            const sanitizedTenant = tenantName.replace(/[^a-zA-Z0-9]+/g, '_');
+            const fileName = `Rent_Receipt_${sanitizedTenant}_${datePaid}.png`;
+            
+            showToast("Generating receipt image...");
+
+            try {
+                const canvasResult = await renderReceiptCanvas();
+                triggerPngDownload(canvasResult.toDataURL('image/png'), fileName);
+                showToast("Receipt image saved!");
+            } catch (err) {
+                console.error("Image export error:", err);
+                showToast("Could not generate image. Try Print / Save as PDF.", true);
+            }
+        }
+
+        // Non-blocking Toast Banner helper
+        let toastTimeout;
+        function showToast(message, isError = false) {
+            const banner = document.getElementById('toast-banner');
+            const content = document.getElementById('toast-content');
+            const msgEl = document.getElementById('toast-message');
+
+            msgEl.textContent = message;
+            content.className = isError 
+                ? "px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-rose-600 text-white"
+                : "px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center gap-2 bg-slate-900 text-white";
+
+            banner.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3200);
+        }
+    </script>
+</body>
+</html>
+```
