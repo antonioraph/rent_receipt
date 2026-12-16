@@ -513,11 +513,83 @@
             }
         };
 
+                // Sync properties/tenants from Property_Tracker + apply ?property=...&tenant=...&amount=... URL params
+        function syncFromPropertyTrackerAndUrl() {
+            let changedProps = false;
+            let changedTenants = false;
+
+            // 1. Pull shared roster from Property_Tracker
+            try {
+                const sharedRoster = JSON.parse(safeStorage.getItem('ohvertime_shared_roster_v1') || '[]');
+                sharedRoster.forEach((item) => {
+                    if (!item || !item.property) return;
+                    const addr = item.property.trim();
+                    const rentVal = Number(item.rent || 800);
+
+                    if (!properties.some((p) => p.address.toLowerCase() === addr.toLowerCase())) {
+                        properties.push({ id: 'prop-' + Date.now() + '-' + Math.floor(Math.random() * 1000), address: addr, rent: rentVal });
+                        changedProps = true;
+                    }
+
+                    const tName = (item.tenant || '').trim();
+                    if (tName && !tenants.some((t) => t.name.toLowerCase() === tName.toLowerCase() && t.address.toLowerCase() === addr.toLowerCase())) {
+                        tenants.push({ id: 'tenant-' + Date.now() + '-' + Math.floor(Math.random() * 1000), name: tName, address: addr, rent: rentVal });
+                        changedTenants = true;
+                    }
+                });
+            } catch (e) {}
+
+            if (changedProps) {
+                renderPropertyDropdown();
+                persistPropertiesToStorage(getSelectedProperty()?.id);
+            }
+            if (changedTenants) {
+                renderTenantDropdown();
+                persistTenantsToStorage(getSelectedTenant()?.id);
+            }
+
+            // 2. Apply URL query parameters if launched from Property_Tracker or OHV_Hub
+            const qs = new URLSearchParams(window.location.search);
+            const qProp = qs.get('property');
+            const qTen = qs.get('tenant');
+            const qAmt = qs.get('amount');
+            const qDate = qs.get('date');
+
+            if (qProp) {
+                const rentNum = qAmt ? parseFloat(qAmt) : 800;
+                selectOrEnsurePropertyByAddress(qProp, rentNum);
+
+                if (qTen) {
+                    let tMatch = tenants.find((t) => t.name.toLowerCase() === qTen.trim().toLowerCase());
+                    if (!tMatch) {
+                        tMatch = { id: 'tenant-' + Date.now(), name: qTen.trim(), address: qProp.trim(), rent: rentNum };
+                        tenants.push(tMatch);
+                        persistTenantsToStorage(tMatch.id);
+                    }
+                    renderTenantDropdown(tMatch.id);
+                    persistTenantsToStorage(tMatch.id);
+                }
+
+                if (qAmt && !isNaN(parseFloat(qAmt))) {
+                    const fmt = parseFloat(qAmt).toFixed(2);
+                    document.getElementById('amount-due').value = fmt;
+                    document.getElementById('amount-paid').value = fmt;
+                    calculateBalance();
+                }
+            }
+
+            if (qDate) {
+                document.getElementById('date-paid').value = qDate;
+                onDatePaidChange();
+            }
+        }
+
         // Initialize application on load
         window.addEventListener('DOMContentLoaded', () => {
             loadPropertiesFromStorage();
             loadTenantsFromStorage();
             initDefaults();
+            syncFromPropertyTrackerAndUrl();
             initSignaturePad();
             
             // Keep signature sub-label synced if landlord name is edited
@@ -525,7 +597,7 @@
                 document.getElementById('sig-sub-name').textContent = e.target.value || 'Landlord';
             });
         });
-
+        
         // ================= PROPERTY MANAGEMENT =================
 
         function loadPropertiesFromStorage() {
