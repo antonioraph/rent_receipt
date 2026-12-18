@@ -190,6 +190,15 @@
                             <!-- Populated dynamically from localStorage -->
                         </select>
                     </div>
+                                        <!-- Optional Additional Tenant(s) on Same Receipt -->
+                    <div class="mt-2">
+                        <div class="no-print flex items-center justify-between mb-1">
+                            <span class="text-[11px] font-semibold text-slate-400">Co-tenant / additional payer(s)</span>
+                            <button type="button" onclick="addCoTenantRow()" class="text-[11px] font-bold text-emerald-600 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded transition">+ Add Co-Tenant</button>
+                        </div>
+                        <div id="co-tenants-list" class="space-y-1.5"></div>
+                    </div>
+
 
                     <!-- Inline Delete Confirmation Bar (No confirm() used) -->
                     <div id="delete-tenant-confirm" class="no-print hidden mt-2.5 p-2.5 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-between gap-2">
@@ -833,10 +842,32 @@
             return tenants.find((t) => t.id === selectedId) || tenants[0];
         }
 
-        // Helper for display name used by export/share functions
+                // Add an extra tenant input row on the current receipt
+        function addCoTenantRow(initialName = '') {
+            const list = document.getElementById('co-tenants-list');
+            if (!list) return;
+
+            const row = document.createElement('div');
+            row.className = 'flex items-center gap-1.5 co-tenant-row';
+            row.innerHTML = `
+                <span class="text-xs font-bold text-slate-400">&amp;</span>
+                <input type="text" list="saved-tenants-datalist" value="${String(initialName).replace(/"/g, '&quot;')}" placeholder="Additional tenant name..." class="co-tenant-input flex-1 text-sm font-bold text-slate-900 bg-slate-50/70 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <button type="button" onclick="this.parentElement.remove()" title="Remove co-tenant" class="no-print p-1 text-slate-400 hover:text-rose-600 rounded transition">&times;</button>
+            `;
+            list.appendChild(row);
+            if (!initialName) {
+                row.querySelector('input').focus();
+            }
+        }
+
+        // Helper for full display name(s) used by export/share functions
         function getSelectedTenantName() {
             const tenant = getSelectedTenant();
-            return tenant ? tenant.name : 'Tenant';
+            const primary = tenant ? tenant.name : 'Tenant';
+            const extras = Array.from(document.querySelectorAll('.co-tenant-input'))
+                .map((el) => el.value.trim())
+                .filter(Boolean);
+            return [primary, ...extras].join(' & ');
         }
 
         // Apply selected tenant's property and standard rent to receipt fields
@@ -1184,6 +1215,9 @@
                 toggleSignatureMode();
             }
             clearSignature();
+                        const coList = document.getElementById('co-tenants-list');
+            if (coList) coList.innerHTML = '';
+
             
             // Reset date to today
             initDefaults();
