@@ -524,6 +524,7 @@
 
                 // Sync properties/tenants from Property_Tracker + apply ?property=...&tenant=...&amount=... URL params
         function syncFromPropertyTrackerAndUrl() {
+           loadSavedBalanceForPeriod();
             let changedProps = false;
             let changedTenants = false;
 
@@ -1199,6 +1200,48 @@
             }
         }
         // Reset form back to currently selected tenant's defaults
+               const BALANCES_STORAGE_KEY = 'pabon_rent_receipt_balances_v1';
+
+        function getBalanceKey() {
+            const prop = getSelectedPropertyAddress().trim().toLowerCase();
+            const period = (document.getElementById('rental-period').value || '').trim().toLowerCase();
+            return prop + '||' + period;
+        }
+
+        function saveRemainingBalanceForPeriod() {
+            const due = parseFloat(document.getElementById('amount-due').value) || 0;
+            const paid = parseFloat(document.getElementById('amount-paid').value) || 0;
+            const balance = Math.max(0, due - paid);
+            const key = getBalanceKey();
+
+            let map = {};
+            try { map = JSON.parse(safeStorage.getItem(BALANCES_STORAGE_KEY) || '{}'); } catch (e) {}
+
+            if (balance > 0) {
+                map[key] = Number(balance.toFixed(2));
+                safeStorage.setItem(BALANCES_STORAGE_KEY, JSON.stringify(map));
+                showToast(`Saved $${balance.toFixed(2)} remaining balance for next receipt`);
+            } else if (map[key] !== undefined) {
+                delete map[key];
+                safeStorage.setItem(BALANCES_STORAGE_KEY, JSON.stringify(map));
+            }
+        }
+
+        function loadSavedBalanceForPeriod() {
+            let map = {};
+            try { map = JSON.parse(safeStorage.getItem(BALANCES_STORAGE_KEY) || '{}'); } catch (e) {}
+            const savedBal = map[getBalanceKey()];
+            if (savedBal !== undefined && savedBal > 0) {
+                const fmt = Number(savedBal).toFixed(2);
+                document.getElementById('amount-due').value = fmt;
+                document.getElementById('amount-paid').value = fmt;
+                calculateBalance();
+                showToast(`Loaded $${fmt} remaining balance from earlier partial payment`);
+                return true;
+            }
+            return false;
+        }
+
         function resetReceiptForm() {
             const currentTenant = getSelectedTenant() || DEFAULT_TENANTS[0];
             selectOrEnsurePropertyByAddress(currentTenant.address || '102 Church St, Bethesda, OH', Number(currentTenant.rent || 800));
